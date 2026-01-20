@@ -143,6 +143,112 @@ class BlocMcpServer {
               'required': ['typeName'],
             },
           },
+          {
+            'name': 'emit_event',
+            'description': '특정 BLoC에 이벤트를 주입하여 상태 변화를 강제로 트리거합니다.',
+            'inputSchema': {
+              'type': 'object',
+              'properties': {
+                'typeName': {
+                  'type': 'string',
+                  'description': 'BLoC 클래스 이름 (예: AuthBloc)',
+                },
+                'eventTypeName': {
+                  'type': 'string',
+                  'description': '이벤트 타입 이름 (예: LoginRequested)',
+                },
+                'eventData': {
+                  'type': 'object',
+                  'description': '이벤트 데이터 (선택적, JSON 형식)',
+                },
+              },
+              'required': ['typeName', 'eventTypeName'],
+            },
+          },
+          {
+            'name': 'watch_state',
+            'description': '특정 BLoC의 상태 변화를 실시간으로 감시하기 시작합니다.',
+            'inputSchema': {
+              'type': 'object',
+              'properties': {
+                'typeName': {
+                  'type': 'string',
+                  'description': 'BLoC 클래스 이름 (예: AuthBloc)',
+                },
+              },
+              'required': ['typeName'],
+            },
+          },
+          {
+            'name': 'unwatch_state',
+            'description': '특정 BLoC의 상태 감시를 중지합니다.',
+            'inputSchema': {
+              'type': 'object',
+              'properties': {
+                'typeName': {
+                  'type': 'string',
+                  'description': 'BLoC 클래스 이름 (예: AuthBloc)',
+                },
+              },
+              'required': ['typeName'],
+            },
+          },
+          {
+            'name': 'get_state_changes',
+            'description': '감시 중인 BLoC의 버퍼에 쌓인 상태 변화 목록을 가져옵니다.',
+            'inputSchema': {
+              'type': 'object',
+              'properties': {
+                'typeName': {
+                  'type': 'string',
+                  'description': 'BLoC 클래스 이름 (예: AuthBloc)',
+                },
+              },
+              'required': ['typeName'],
+            },
+          },
+          {
+            'name': 'get_event_history',
+            'description': '특정 BLoC에 발생한 이벤트 히스토리를 시간순으로 조회합니다.',
+            'inputSchema': {
+              'type': 'object',
+              'properties': {
+                'typeName': {
+                  'type': 'string',
+                  'description': 'BLoC 클래스 이름 (예: AuthBloc)',
+                },
+              },
+              'required': ['typeName'],
+            },
+          },
+          {
+            'name': 'check_rebuild_efficiency',
+            'description': '특정 BLoC의 상태 변화에 따른 위젯 리빌드 효율성을 추적하기 시작합니다.',
+            'inputSchema': {
+              'type': 'object',
+              'properties': {
+                'typeName': {
+                  'type': 'string',
+                  'description': 'BLoC 클래스 이름 (예: AuthBloc)',
+                },
+              },
+              'required': ['typeName'],
+            },
+          },
+          {
+            'name': 'get_rebuild_count',
+            'description': '추적 중인 BLoC의 리빌드 횟수를 조회합니다.',
+            'inputSchema': {
+              'type': 'object',
+              'properties': {
+                'typeName': {
+                  'type': 'string',
+                  'description': 'BLoC 클래스 이름 (예: AuthBloc)',
+                },
+              },
+              'required': ['typeName'],
+            },
+          },
         ],
         // Don't include nextCursor if we don't have more pages
       });
@@ -175,6 +281,31 @@ class BlocMcpServer {
             break;
           case 'get_bloc_subscribers':
             result = await _getBlocSubscribers(arguments['typeName']);
+            break;
+          case 'emit_event':
+            result = await _emitEvent(
+              arguments['typeName'],
+              arguments['eventTypeName'],
+              arguments['eventData'],
+            );
+            break;
+          case 'watch_state':
+            result = await _watchState(arguments['typeName']);
+            break;
+          case 'unwatch_state':
+            result = await _unwatchState(arguments['typeName']);
+            break;
+          case 'get_state_changes':
+            result = await _getStateChanges(arguments['typeName']);
+            break;
+          case 'get_event_history':
+            result = await _getEventHistory(arguments['typeName']);
+            break;
+          case 'check_rebuild_efficiency':
+            result = await _checkRebuildEfficiency(arguments['typeName']);
+            break;
+          case 'get_rebuild_count':
+            result = await _getRebuildCount(arguments['typeName']);
             break;
           default:
             return _error(id, -32601, 'Unknown tool: $toolName');
@@ -238,6 +369,95 @@ class BlocMcpServer {
     final vm = await _vmService!.getVM();
     final response = await _vmService!.callServiceExtension(
       'ext.bloc.getSubscribers',
+      isolateId: vm.isolates!.first.id,
+      args: {'typeName': typeName},
+    );
+    return response.json;
+  }
+
+  Future<dynamic> _emitEvent(
+    String typeName,
+    String eventTypeName,
+    Map<String, dynamic>? eventData,
+  ) async {
+    if (!_isConnected) throw 'Not connected. Call connect first.';
+    final vm = await _vmService!.getVM();
+
+    final args = {'typeName': typeName, 'eventTypeName': eventTypeName};
+
+    // eventData가 있으면 JSON 문자열로 인코딩하여 전달
+    if (eventData != null) {
+      args['eventData'] = jsonEncode(eventData);
+    }
+
+    final response = await _vmService!.callServiceExtension(
+      'ext.bloc.emitEvent',
+      isolateId: vm.isolates!.first.id,
+      args: args,
+    );
+    return response.json;
+  }
+
+  Future<dynamic> _watchState(String typeName) async {
+    if (!_isConnected) throw 'Not connected. Call connect first.';
+    final vm = await _vmService!.getVM();
+    final response = await _vmService!.callServiceExtension(
+      'ext.bloc.watchState',
+      isolateId: vm.isolates!.first.id,
+      args: {'typeName': typeName},
+    );
+    return response.json;
+  }
+
+  Future<dynamic> _unwatchState(String typeName) async {
+    if (!_isConnected) throw 'Not connected. Call connect first.';
+    final vm = await _vmService!.getVM();
+    final response = await _vmService!.callServiceExtension(
+      'ext.bloc.unwatchState',
+      isolateId: vm.isolates!.first.id,
+      args: {'typeName': typeName},
+    );
+    return response.json;
+  }
+
+  Future<dynamic> _getStateChanges(String typeName) async {
+    if (!_isConnected) throw 'Not connected. Call connect first.';
+    final vm = await _vmService!.getVM();
+    final response = await _vmService!.callServiceExtension(
+      'ext.bloc.getStateChanges',
+      isolateId: vm.isolates!.first.id,
+      args: {'typeName': typeName},
+    );
+    return response.json;
+  }
+
+  Future<dynamic> _getEventHistory(String typeName) async {
+    if (!_isConnected) throw 'Not connected. Call connect first.';
+    final vm = await _vmService!.getVM();
+    final response = await _vmService!.callServiceExtension(
+      'ext.bloc.getEventHistory',
+      isolateId: vm.isolates!.first.id,
+      args: {'typeName': typeName},
+    );
+    return response.json;
+  }
+
+  Future<dynamic> _checkRebuildEfficiency(String typeName) async {
+    if (!_isConnected) throw 'Not connected. Call connect first.';
+    final vm = await _vmService!.getVM();
+    final response = await _vmService!.callServiceExtension(
+      'ext.bloc.checkRebuildEfficiency',
+      isolateId: vm.isolates!.first.id,
+      args: {'typeName': typeName},
+    );
+    return response.json;
+  }
+
+  Future<dynamic> _getRebuildCount(String typeName) async {
+    if (!_isConnected) throw 'Not connected. Call connect first.';
+    final vm = await _vmService!.getVM();
+    final response = await _vmService!.callServiceExtension(
+      'ext.bloc.getRebuildCount',
       isolateId: vm.isolates!.first.id,
       args: {'typeName': typeName},
     );

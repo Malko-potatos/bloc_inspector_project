@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:bloc_inspector_core/bloc_inspector_core.dart';
 import 'blocs/auth/auth_bloc.dart';
+import 'blocs/auth/auth_event.dart';
 import 'blocs/user_list/user_list_bloc.dart';
+import 'blocs/user_list/user_list_event.dart';
 import 'screens/home_screen.dart';
 
 void main() {
@@ -13,7 +15,38 @@ void main() {
   // Set up the BLoC observer to track all BLoC instances and state changes
   Bloc.observer = TeamBlocObserver();
 
+  // Register event factories for emit_event functionality
+  _registerEventFactories();
+
   runApp(const BlocInspectorTestApp());
+}
+
+/// Register event factories for all BLoC events in the app
+void _registerEventFactories() {
+  // AuthBloc events
+  TeamBlocObserver.registerEventFactory('LoginRequested', (data) {
+    return LoginRequested(data?['userName'] ?? 'test_user');
+  });
+
+  TeamBlocObserver.registerEventFactory('LogoutRequested', (data) {
+    return const LogoutRequested();
+  });
+
+  // UserListBloc events
+  TeamBlocObserver.registerEventFactory('LoadUsers', (data) {
+    return const LoadUsers();
+  });
+
+  TeamBlocObserver.registerEventFactory('ClearUsers', (data) {
+    return const ClearUsers();
+  });
+
+  TeamBlocObserver.registerEventFactory('AddUser', (data) {
+    return AddUser(
+      name: data?['name'] ?? 'New User',
+      email: data?['email'] ?? 'user@example.com',
+    );
+  });
 }
 
 /// Main App Widget
